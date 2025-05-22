@@ -9,18 +9,18 @@
 
 
 package simulation;
-
+import com.fasterxml.jackson.databind.*;
 import org.cloudbus.cloudsim.*;
 import org.cloudbus.cloudsim.core.CloudSim;
 import org.cloudbus.cloudsim.provisioners.BwProvisionerSimple;
 import org.cloudbus.cloudsim.provisioners.PeProvisionerSimple;
 import org.cloudbus.cloudsim.provisioners.RamProvisionerSimple;
+import simulation.mappers.SimulationMapper;
 
+import java.io.FileNotFoundException;
+import java.io.InputStream;
 import java.text.DecimalFormat;
-import java.util.ArrayList;
-import java.util.Calendar;
-import java.util.LinkedList;
-import java.util.List;
+import java.util.*;
 
 /**
  * An example showing how to create
@@ -88,6 +88,19 @@ public class Simulation {
 	public static void main(String[] args) {
 		Log.println("Starting Simulation...");
 		try {
+			ObjectMapper mapper = new ObjectMapper();
+
+			// Use the class loader to load the resource
+			InputStream inputStream = Simulation.class
+					.getClassLoader()
+					.getResourceAsStream("simulation.json");
+
+			if (inputStream == null) {
+				throw new FileNotFoundException("Resource not found: config.json");
+			}
+
+			// Convert to a Map (or a POJO)
+			SimulationMapper simulationMapper = mapper.readValue(inputStream, SimulationMapper.class);
 			// First step: Initialize the CloudSim package. It should be called
 			// before creating any entities.
 			int num_user = 1;   // number of grid users

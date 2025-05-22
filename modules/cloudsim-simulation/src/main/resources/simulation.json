@@ -1,9 +1,138 @@
 {
   "databases": [
     {
-
-      "cost" : 3.0,
-      
+      "name" : "Cloud",
+      "vmm" : "Xen",
+      "os" : "Linux",
+      "arch" : "x86",
+      "cost" : "3.0",
+      "costPerMem" : "3.0",
+      "costPerStorage" : "3.0",
+      "costPerBw" : "3.0",
+      "hosts": [
+        {
+          "ram": 512,
+          "bw": 10000,
+          "storage" : 100000,
+          "peList": [
+            {
+            "mips" : 10000
+          }
+          ]
+        }
+      ]
+      },
+    {
+      "name" : "Edge",
+      "vmm" : "Xen",
+      "os" : "Linux",
+      "arch" : "x86",
+      "cost" : 1.5,
+      "costPerMem" : 3.0,
+      "costPerStorage" : 3.0,
+      "costPerBw" : 3.0,
+      "hosts": [
+        {
+          "ram": 512,
+          "bw": 10000,
+          "storage" : 100000,
+          "peList": [
+            {
+              "mips" : 1000
+            }
+          ]
+        },
+        {
+          "ram": 512,
+          "bw": 10000,
+          "storage" : 100000,
+          "peList": [
+            {
+              "mips" : 1000
+            }
+          ]
+        },
+        {
+          "ram": 512,
+          "bw": 10000,
+          "storage" : 100000,
+          "peList": [
+            {
+              "mips" : 1000
+            }
+          ]
+        },
+        {
+          "ram": 512,
+          "bw": 10000,
+          "storage" : 100000,
+          "peList": [
+            {
+              "mips" : 1000
+            }
+          ]
+        },
+        {
+          "ram": 512,
+          "bw": 10000,
+          "storage" : 100000,
+          "peList": [
+            {
+              "mips" : 1000
+            }
+          ]
+        },
+        {
+          "ram": 512,
+          "bw": 10000,
+          "storage" : 100000,
+          "peList": [
+            {
+              "mips" : 1000
+            }
+          ]
+        },
+        {
+          "ram": 512,
+          "bw": 10000,
+          "storage" : 100000,
+          "peList": [
+            {
+              "mips" : 1000
+            }
+          ]
+        },
+        {
+          "ram": 512,
+          "bw": 10000,
+          "storage" : 100000,
+          "peList": [
+            {
+              "mips" : 1000
+            }
+          ]
+        },
+        {
+          "ram": 512,
+          "bw": 10000,
+          "storage" : 100000,
+          "peList": [
+            {
+              "mips" : 1000
+            }
+          ]
+        },
+        {
+          "ram": 512,
+          "bw": 10000,
+          "storage" : 100000,
+          "peList": [
+            {
+              "mips" : 1000
+            }
+          ]
+        }
+      ]
     }
   ]
 }
