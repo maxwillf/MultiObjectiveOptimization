@@ -1,0 +1,75 @@
+{
+  "datacenters": [
+    {
+      "name" : "Cloud",
+      "vmm" : "Xen",
+      "os" : "Linux",
+      "arch" : "x86",
+      "cost" : "3.0",
+      "costPerMem" : "3.0",
+      "costPerStorage" : "3.0",
+      "costPerBw" : "3.0",
+      "hosts": [
+        {
+          "ram": 5120,
+          "bw": 10000,
+          "storage" : 100000,
+          "peList": [
+            {
+            "mips" : 10000
+          }
+          ]
+        }
+      ]
+      },
+    {
+      "name" : "Edge",
+      "vmm" : "Xen",
+      "os" : "Linux",
+      "arch" : "x86",
+      "cost" : 1.5,
+      "costPerMem" : 3.0,
+      "costPerStorage" : 3.0,
+      "costPerBw" : 3.0,
+      "hosts": [
+        {
+          "ram": 512,
+          "bw": 10000,
+          "storage" : 100000,
+          "peList": [
+            {
+              "mips" : 1000
+            }
+          ],
+          "instances" : 10
+        }
+      ]
+    }
+  ],
+  "vms": [
+    {
+      "size" : 10000,
+      "ram" : 512,
+      "mips" : 1000,
+      "bw" : 1000,
+      "pesNumber" : 1,
+      "vmm" : "Xen",
+      "instances" : 20
+  }
+ ],
+  "cloudlets" : [
+    {
+      "length" : 1000,
+      "fileSize" : 300,
+      "outputSize" : 300,
+      "pesNumber" : 1,
+      "instances" : 39
+    },
+    {
+      "length" : 1000,
+      "fileSize" : 300,
+      "outputSize" : 300,
+      "pesNumber" : 1
+    }
+  ]
+}
