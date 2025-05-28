@@ -6,5 +6,7 @@ import java.util.List;
 
 @Data
 public class SimulationMapper {
-    List<DatabaseMapper> databases;
+    List<DatacenterMapper> datacenters;
+    List<VmMapper> vms;
+    List<CloudletMapper> cloudlets;
 }

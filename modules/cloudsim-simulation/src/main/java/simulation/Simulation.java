@@ -15,12 +15,16 @@ import org.cloudbus.cloudsim.core.CloudSim;
 import org.cloudbus.cloudsim.provisioners.BwProvisionerSimple;
 import org.cloudbus.cloudsim.provisioners.PeProvisionerSimple;
 import org.cloudbus.cloudsim.provisioners.RamProvisionerSimple;
+import simulation.mappers.CloudletMapper;
+import simulation.mappers.DatacenterMapper;
 import simulation.mappers.SimulationMapper;
+import simulation.mappers.VmMapper;
 
 import java.io.FileNotFoundException;
 import java.io.InputStream;
 import java.text.DecimalFormat;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * An example showing how to create
@@ -39,28 +43,22 @@ public class Simulation {
 	/** The vmlist. */
 	private static List<Vm> vmlist;
 
-	private static List<Vm> createVM(int userId, final int vms) {
+	private static List<Vm> createVM(int userId, List<VmMapper> vms) {
 		//Creates a container to store VMs. This list is passed to the broker later
 		List<Vm> list = new ArrayList<>();
-
-		//VM Parameters
-		long size = 10000; //image size (MB)
-		int ram = 512; //vm memory (MB)
-		int mips = 1000;
-		long bw = 1000;
-		int pesNumber = 1; //number of cpus
-		String vmm = "Xen"; //VMM name
-
 		//create VMs
-		for(int i=0;i<vms;i++){
-			list.add(new Vm(i, userId, mips, pesNumber, ram, bw, size, vmm, new CloudletSchedulerTimeShared()));
+		int nextVmId = 0;
+		for (VmMapper vm: vms){
+			for (int i = 0; i < vm.getInstances(); i++) {
+				list.add(new Vm(nextVmId++, userId, vm.getMips(), vm.getPesNumber(), vm.getRam(),
+						vm.getBw(), vm.getSize(),vm.getVmm(), new CloudletSchedulerTimeShared()));
+			}
 		}
-
 		return list;
 	}
 
 
-	private static List<Cloudlet> createCloudlet(int userId, int cloudlets){
+	private static List<Cloudlet> createCloudlet(int userId, List<CloudletMapper> cloudlets){
 		// Creates a container to store Cloudlets
 		List<Cloudlet> list = new ArrayList<>();
 
@@ -71,11 +69,14 @@ public class Simulation {
 		int pesNumber = 1;
 		UtilizationModel utilizationModel = new UtilizationModelFull();
 
-		for(int i=0;i<cloudlets;i++){
-			list.add(new Cloudlet(i, length, pesNumber, fileSize, outputSize, utilizationModel, utilizationModel, utilizationModel));
-			list.getLast().setUserId(userId);
+		int nextCloudletId = 0;
+		for (CloudletMapper cloudlet: cloudlets){
+			for (int i = 0; i < cloudlet.getInstances(); i++) {
+				list.add(new Cloudlet(nextCloudletId++, cloudlet.getLength(), cloudlet.getPesNumber(),
+						cloudlet.getFileSize(),cloudlet.getOutputSize(),utilizationModel,utilizationModel,utilizationModel));
+				list.getLast().setUserId(userId);
+			}
 		}
-
 		return list;
 	}
 
@@ -117,16 +118,15 @@ public class Simulation {
 			double edgeCost = 1.5;
 			int vmRam = 512;
 			//Datacenters are the resource providers in CloudSim. We need at least one of them to run a CloudSim simulation
-			Datacenter datacenter0 = createDatacenter("cloud",datacenter_size,mips,cloudCost,vmRam,true);
-			Datacenter datacenter1 = createDatacenter("edge",datacenter_size,mips,edgeCost,vmRam,false);
+			List<Datacenter> datacenters = createDatacenters(simulationMapper.getDatacenters());
 
 			//Third step: Create Broker
 			broker = new DatacenterBroker("Broker");;
 			int brokerId = broker.getId();
 
 			//Fourth step: Create VMs and Cloudlets and send them to broker
-			vmlist = createVM(brokerId,datacenter_size * 2); //creating 20 vms
-			cloudletList = createCloudlet(brokerId,40); // creating 40 cloudlets
+			vmlist = createVM(brokerId,simulationMapper.getVms()); //creating 20 vms
+			cloudletList = createCloudlet(brokerId,simulationMapper.getCloudlets()); // creating 40 cloudlets
 
 			broker.submitGuestList(vmlist);
 			broker.submitCloudletList(cloudletList);
@@ -150,83 +150,53 @@ public class Simulation {
 		}
 	}
 
-	private static Datacenter createDatacenter(String name,int size, int mips,double cost, int ram, boolean isCloud){
+	private static List<Datacenter> createDatacenters(List<DatacenterMapper> datacenterMappers){
+		final double time_zone = 10.0;         // time zone this resource located
+		AtomicInteger nextHostId = new AtomicInteger();
+		AtomicInteger nextPeId = new AtomicInteger();
+		List<Datacenter> datacenterList = new ArrayList<>();
 
-		// Here are the steps needed to create a PowerDatacenter:
-		// 1. We need to create a list to store one or more
-		//    Machines
-		List<Host> hostList = new ArrayList<>();
+		for(DatacenterMapper datacenter : datacenterMappers){
+			List<Host> hosts = new ArrayList<>();
+			final var hostMappers = datacenter.getHosts();
+			hostMappers.forEach((hostMapper -> {
+				for (int i = 0; i < hostMapper.getInstances(); i++) {
+					List<Pe> peList = new ArrayList<>();
 
-		// 2. A Machine contains one or more PEs or CPUs/Cores. Therefore, should
-		//    create a list to store these PEs before creating
-		//    a Machine.
-		List<Pe> peList1 = new ArrayList<>();
 
-		//3. Create Host Specs
-		int hostRam = ram; //host memory (MB)
-		long storage = 1000000; //host storage
-		int bw = 10000;
+					hostMapper.getPeList().forEach((Pe -> {
+						for (int j = 0; j < Pe.getInstances(); j++) {
+							peList.add(new Pe(nextPeId.getAndIncrement(),new PeProvisionerSimple(Pe.getMips())));
+						}
+					}));
 
-		// 4. Create PEs and add these into the list.
-		//for cloud we make a single host with multiple-cores:
-		if(isCloud) {
-			for (int i = 0; i <size; i++) {
-				peList1.add(new Pe(nextPeId++, new PeProvisionerSimple(mips))); // need to store Pe id and MIPS Rating
-			}
-			hostList.add(
-					new Host(
-							nextHostId++,
-							new RamProvisionerSimple(ram * size),
-							new BwProvisionerSimple(bw),
-							storage,
-							peList1,
-							new VmSchedulerTimeShared(peList1)
-					)
-			); // This is our first machine
-		}
-		// Else it's an Edge Configuration we make multiple hosts with fewer cores (a single core for simplicity)
-		else {
-			peList1.add(new Pe(nextPeId++,new PeProvisionerSimple(mips)));
-			for (int i = 0; i < size; i++) {
-				hostList.add(
-						new Host(
-								nextHostId++,
-								new RamProvisionerSimple(ram),
-								new BwProvisionerSimple(bw),
-								storage,
-								peList1,
-								new VmSchedulerTimeShared(peList1)
-						)
-				);
+					hosts.add(new Host(
+							nextHostId.getAndIncrement(),
+							new RamProvisionerSimple(hostMapper.getRam()),
+							new BwProvisionerSimple(hostMapper.getBw()),
+							hostMapper.getStorage(),
+							peList,
+							new VmSchedulerTimeShared(peList)
+							));
+				}
+			}));
+
+			DatacenterCharacteristics characteristics = new DatacenterCharacteristics(
+					datacenter.getArch(),datacenter.getOs(),datacenter.getVmm(),
+					hosts,time_zone ,datacenter.getCost(),datacenter.getCostPerMem(),
+					datacenter.getCostPerStorage(), datacenter.getCostPerBw());
+			// 6. Finally, we need to create a PowerDatacenter object.
+			try {
+				LinkedList<Storage> storageList = new LinkedList<>();	//we are not adding SAN devices by now
+				datacenterList.add(new Datacenter(datacenter.getName(), characteristics, new VmAllocationPolicySimple(hosts), storageList, 0));
+			} catch (Exception e) {
+				e.printStackTrace();
 			}
 		}
 
-		// 5. Create a DatacenterCharacteristics object that stores the
-		//    properties of a data center: architecture, OS, list of
-		//    Machines, allocation policy: time- or space-shared, time zone
-		//    and its price (G$/Pe time unit).
-		String arch = "x86";      // system architecture
-		String os = "Linux";          // operating system
-		String vmm = "Xen";
-		double time_zone = 10.0;         // time zone this resource located
-		double costPerMem = 0.05;		// the cost of using memory in this resource
-		double costPerStorage = 0.1;	// the cost of using storage in this resource
-		double costPerBw = 0.1;			// the cost of using bw in this resource
-		LinkedList<Storage> storageList = new LinkedList<>();	//we are not adding SAN devices by now
-
-		DatacenterCharacteristics characteristics = new DatacenterCharacteristics(
-                arch, os, vmm, hostList, time_zone, cost, costPerMem, costPerStorage, costPerBw);
 
 
-		// 6. Finally, we need to create a PowerDatacenter object.
-		Datacenter datacenter = null;
-		try {
-			datacenter = new Datacenter(name, characteristics, new VmAllocationPolicySimple(hostList), storageList, 0);
-		} catch (Exception e) {
-			e.printStackTrace();
-		}
-
-		return datacenter;
+		return datacenterList;
 	}
 
 	/**

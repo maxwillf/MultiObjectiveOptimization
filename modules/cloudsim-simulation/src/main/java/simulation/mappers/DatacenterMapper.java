@@ -5,7 +5,7 @@ import lombok.Data;
 import java.util.ArrayList;
 
 @Data
-public class DatabaseMapper {
+public class DatacenterMapper {
     private String name;
     private String vmm;
     private String os;

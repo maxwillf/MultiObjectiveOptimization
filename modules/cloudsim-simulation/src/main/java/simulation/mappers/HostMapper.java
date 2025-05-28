@@ -10,4 +10,5 @@ public class HostMapper {
     private int bw;
     private int storage;
     private ArrayList<PEMapper> peList;
+    private int instances = 1;
 }
