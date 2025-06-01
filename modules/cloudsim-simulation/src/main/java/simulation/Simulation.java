@@ -19,6 +19,8 @@ import simulation.mappers.CloudletMapper;
 import simulation.mappers.DatacenterMapper;
 import simulation.mappers.SimulationMapper;
 import simulation.mappers.VmMapper;
+import simulation.offloading.PolicyDatacenterBroker;
+import simulation.offloading.policy.OffLoadingPolicy;
 
 import java.io.FileNotFoundException;
 import java.io.InputStream;
@@ -82,6 +84,53 @@ public class Simulation {
 
 
 	////////////////////////// STATIC METHODS ///////////////////////
+	public static List<Cloudlet> runSimulation(SimulationMapper simulationMapper) {
+		return runSimulation(simulationMapper,null);
+	}
+
+	public static List<Cloudlet> runSimulation(SimulationMapper simulationMapper, OffLoadingPolicy policy) {
+		try{
+			// before creating any entities.
+			int num_user = 1;   // number of grid users
+			Calendar calendar = Calendar.getInstance();
+			boolean trace_flag = false;  // mean trace events
+
+			// Initialize the CloudSim library
+			CloudSim.init(num_user, calendar, trace_flag);
+
+			//Datacenters are the resource providers in CloudSim. We need at least one of them to run a CloudSim simulation
+			List<Datacenter> datacenters = createDatacenters(simulationMapper.getDatacenters());
+
+			//Third step: Create Broker
+			broker = policy == null ? new DatacenterBroker("Broker")  : new PolicyDatacenterBroker("PolicyBroker",policy);
+			int brokerId = broker.getId();
+
+			//Fourth step: Create VMs and Cloudlets and send them to broker
+			vmlist = createVM(brokerId,simulationMapper.getVms()); //creating 20 vms
+			cloudletList = createCloudlet(brokerId,simulationMapper.getCloudlets()); // creating 40 cloudlets
+
+			broker.submitGuestList(vmlist);
+			broker.submitCloudletList(cloudletList);
+
+			// Fifth step: Starts the simulation
+			CloudSim.startSimulation();
+
+			// Final step: Print results when simulation is over
+			List<Cloudlet> newList = broker.getCloudletReceivedList();
+
+			CloudSim.stopSimulation();
+
+			return newList;
+		}
+		catch (Exception e)
+		{
+			e.printStackTrace();
+			Log.println("The simulation has been terminated due to an unexpected error");
+			return List.of();
+		}
+	}
+
+
 
 	/**
 	 * Creates main() to run this example
@@ -102,44 +151,9 @@ public class Simulation {
 
 			// Convert to a Map (or a POJO)
 			SimulationMapper simulationMapper = mapper.readValue(inputStream, SimulationMapper.class);
-			// First step: Initialize the CloudSim package. It should be called
-			// before creating any entities.
-			int num_user = 1;   // number of grid users
-			Calendar calendar = Calendar.getInstance();
-			boolean trace_flag = false;  // mean trace events
 
-			// Initialize the CloudSim library
-			CloudSim.init(num_user, calendar, trace_flag);
-
-			// Second step: Create Datacenters
-			int datacenter_size = 10;
-			int mips = 1000;
-			double cloudCost = 3.0;
-			double edgeCost = 1.5;
-			int vmRam = 512;
-			//Datacenters are the resource providers in CloudSim. We need at least one of them to run a CloudSim simulation
-			List<Datacenter> datacenters = createDatacenters(simulationMapper.getDatacenters());
-
-			//Third step: Create Broker
-			broker = new DatacenterBroker("Broker");;
-			int brokerId = broker.getId();
-
-			//Fourth step: Create VMs and Cloudlets and send them to broker
-			vmlist = createVM(brokerId,simulationMapper.getVms()); //creating 20 vms
-			cloudletList = createCloudlet(brokerId,simulationMapper.getCloudlets()); // creating 40 cloudlets
-
-			broker.submitGuestList(vmlist);
-			broker.submitCloudletList(cloudletList);
-
-			// Fifth step: Starts the simulation
-			CloudSim.startSimulation();
-
-			// Final step: Print results when simulation is over
-			List<Cloudlet> newList = broker.getCloudletReceivedList();
-
-			CloudSim.stopSimulation();
-
-			printCloudletList(newList);
+			final List<Cloudlet> results = runSimulation(simulationMapper);
+			printCloudletList(results);
 
 			Log.println("CloudSimExample6 finished!");
 		}

@@ -25,7 +25,8 @@ public class PolicyDatacenterBroker extends DatacenterBroker {
         List<Cloudlet> successfullySubmitted = new ArrayList<>();
         final List<Cloudlet> assignedCloudlets = offLoadingPolicy.offloadCloutlets(getCloudletList(),getGuestsCreatedList());
         for (Cloudlet cloudlet : getCloudletList()) {
-
+            // still need check if cloudlets for partial solutions are being set to some default value
+            // maybe simply don`t seed the cloudlets to the simulation if they aren`t assigned to anything
             sendNow(getVmsToDatacentersMap().get(cloudlet.getGuestId()), CloudActionTags.CLOUDLET_SUBMIT, cloudlet);
             cloudletsSubmitted++;
             getCloudletSubmittedList().add(cloudlet);

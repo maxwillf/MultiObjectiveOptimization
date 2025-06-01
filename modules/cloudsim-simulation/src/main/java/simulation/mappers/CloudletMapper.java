@@ -9,4 +9,5 @@ public class CloudletMapper {
     private long outputSize;
     private int pesNumber;
     private int instances = 1;
+
 }
