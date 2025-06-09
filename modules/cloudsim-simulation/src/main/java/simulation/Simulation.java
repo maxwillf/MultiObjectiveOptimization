@@ -65,10 +65,6 @@ public class Simulation {
 		List<Cloudlet> list = new ArrayList<>();
 
 		//cloudlet parameters
-		long length = 1000;
-		long fileSize = 300;
-		long outputSize = 300;
-		int pesNumber = 1;
 		UtilizationModel utilizationModel = new UtilizationModelFull();
 
 		int nextCloudletId = 0;

@@ -14,7 +14,7 @@ import java.util.List;
 
 public class PolicyDatacenterBroker extends DatacenterBroker {
 
-    private OffLoadingPolicy offLoadingPolicy;
+    private final OffLoadingPolicy offLoadingPolicy;
     public PolicyDatacenterBroker(String name,OffLoadingPolicy policy) throws Exception {
         super(name);
         offLoadingPolicy = policy;
@@ -24,10 +24,11 @@ public class PolicyDatacenterBroker extends DatacenterBroker {
     protected void submitCloudlets() {
         List<Cloudlet> successfullySubmitted = new ArrayList<>();
         final List<Cloudlet> assignedCloudlets = offLoadingPolicy.offloadCloutlets(getCloudletList(),getGuestsCreatedList());
-        for (Cloudlet cloudlet : getCloudletList()) {
+        for (Cloudlet cloudlet : assignedCloudlets) {
             // still need check if cloudlets for partial solutions are being set to some default value
             // maybe simply don`t seed the cloudlets to the simulation if they aren`t assigned to anything
-            sendNow(getVmsToDatacentersMap().get(cloudlet.getGuestId()), CloudActionTags.CLOUDLET_SUBMIT, cloudlet);
+            final var vmsToDat = getVmsToDatacentersMap();
+            sendNow(vmsToDat.get(cloudlet.getGuestId()), CloudActionTags.CLOUDLET_SUBMIT, cloudlet);
             cloudletsSubmitted++;
             getCloudletSubmittedList().add(cloudlet);
             successfullySubmitted.add(cloudlet);

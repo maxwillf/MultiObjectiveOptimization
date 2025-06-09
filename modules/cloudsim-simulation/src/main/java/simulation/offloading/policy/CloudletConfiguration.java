@@ -13,11 +13,11 @@ public class CloudletConfiguration extends CloudletMapper {
     // assigned vm id
     private Integer guestId;
 
-    public CloudletConfiguration(CloudletMapper mapper, int id, int guestId){
+    public CloudletConfiguration(CloudletMapper mapper, int id, Integer guestId){
         setFileSize( mapper.getFileSize());
         setLength( mapper.getLength());
         setOutputSize(mapper.getOutputSize());
         setId(id);
-        setId(guestId);
+        setGuestId(guestId);
     }
 }

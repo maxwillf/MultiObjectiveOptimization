@@ -1,5 +1,6 @@
 package simulation.mappers;
 
+import lombok.AllArgsConstructor;
 import lombok.Data;
 
 import java.util.List;

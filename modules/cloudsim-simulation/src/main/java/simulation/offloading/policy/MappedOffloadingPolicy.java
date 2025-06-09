@@ -25,6 +25,6 @@ public class MappedOffloadingPolicy implements  OffLoadingPolicy {
                 }
             }
         }
-        return cloudlets;
+        return cloudlets.stream().filter(cloudlet -> cloudlet.getGuestId() >= 0).toList();
     }
 }

@@ -2,37 +2,28 @@ package simulation.offloading;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.cloudbus.cloudsim.*;
-import org.cloudbus.cloudsim.core.CloudSim;
-import org.cloudbus.cloudsim.provisioners.BwProvisionerSimple;
-import org.cloudbus.cloudsim.provisioners.PeProvisionerSimple;
-import org.cloudbus.cloudsim.provisioners.RamProvisionerSimple;
 import simulation.Simulation;
 import simulation.mappers.CloudletMapper;
-import simulation.mappers.DatacenterMapper;
 import simulation.mappers.SimulationMapper;
 import simulation.mappers.VmMapper;
+import simulation.offloading.algorithm.BranchAndBound;
+import simulation.offloading.algorithm.ParetoLocalSearch;
+import simulation.offloading.policy.CandidateState;
 import simulation.offloading.policy.CloudletConfiguration;
 import simulation.offloading.policy.MappedOffloadingPolicy;
-import simulation.offloading.policy.OffLoadingPolicy;
 
 import java.io.FileNotFoundException;
 import java.io.InputStream;
+import java.text.DecimalFormat;
+import java.text.NumberFormat;
 import java.util.ArrayList;
-import java.util.Calendar;
-import java.util.LinkedList;
+import java.util.Arrays;
+import java.util.Iterator;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
 
 
 public class OffloadingSimulation {
-    public static DatacenterBroker broker;
 
-    private static SimulationMapper simulationMapper;
-    /** The cloudlet list. */
-    private static List<Cloudlet> cloudletList;
-
-    /** The vmlist. */
-    private static List<Vm> vmlist;
 
     public static void main(String[] args) {
         Log.println("Starting Simulation...");
@@ -49,10 +40,19 @@ public class OffloadingSimulation {
             }
 
             // Convert to a Map (or a POJO)
-            simulationMapper = mapper.readValue(inputStream, SimulationMapper.class);
+            SimulationMapper simulationMapper = mapper.readValue(inputStream, SimulationMapper.class);
+           // long startBnB = System.currentTimeMillis();
+           // BranchAndBound algorithm = new BranchAndBound(simulationMapper);
+           // algorithm.run();
+           // long endBnB = System.currentTimeMillis();
+            NumberFormat formatter = new DecimalFormat("#0.00000");
+           // System.out.print("Branch and Bound Execution time is " + formatter.format((endBnB - startBnB) / 1000d) + " seconds");
 
-            // First step: Initialize the CloudSim package. It should be called
-            // before creating any entities.
+            long startPLS = System.currentTimeMillis();
+            ParetoLocalSearch plsAlgorithm = new ParetoLocalSearch(simulationMapper);
+            plsAlgorithm.run();
+            long endPLS = System.currentTimeMillis();
+            System.out.print("Pareto Local Search Execution time is " + formatter.format((endPLS - startPLS) / 1000d) + " seconds");
 
         }
         catch (Exception e)
@@ -63,15 +63,7 @@ public class OffloadingSimulation {
     }
 
 
-    public SimulationResults objectiveFunction(List<CloudletConfiguration> configurations){
 
-        Simulation.runSimulation(simulationMapper, new MappedOffloadingPolicy(configurations));
-    }
 
-    public void branchAndBound(SimulationMapper simulationMapper) {
-
-        final var vms = simulationMapper.getVms();
-        final var cloudlets = simulationMapper.getCloudlets();
-    }
 
 }
