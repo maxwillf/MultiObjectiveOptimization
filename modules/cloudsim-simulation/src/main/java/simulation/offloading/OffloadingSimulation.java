@@ -14,6 +14,8 @@ import simulation.offloading.policy.MappedOffloadingPolicy;
 
 import java.io.FileNotFoundException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.PrintStream;
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
 import java.util.ArrayList;
@@ -40,19 +42,23 @@ public class OffloadingSimulation {
             }
 
             // Convert to a Map (or a POJO)
+            Log.disable();
             SimulationMapper simulationMapper = mapper.readValue(inputStream, SimulationMapper.class);
-           // long startBnB = System.currentTimeMillis();
-           // BranchAndBound algorithm = new BranchAndBound(simulationMapper);
-           // algorithm.run();
-           // long endBnB = System.currentTimeMillis();
+            long startBnB = System.currentTimeMillis();
+            System.out.println("Running Branch and Bound");
+            BranchAndBound algorithm = new BranchAndBound(simulationMapper);
+            algorithm.run();
+            long endBnB = System.currentTimeMillis();
             NumberFormat formatter = new DecimalFormat("#0.00000");
-           // System.out.print("Branch and Bound Execution time is " + formatter.format((endBnB - startBnB) / 1000d) + " seconds");
+            System.out.println("Branch and Bound Execution time is " + formatter.format((endBnB - startBnB) / 1000d) + " seconds");
 
             long startPLS = System.currentTimeMillis();
+            System.out.println("Running Pareto Local Search");
             ParetoLocalSearch plsAlgorithm = new ParetoLocalSearch(simulationMapper);
             plsAlgorithm.run();
             long endPLS = System.currentTimeMillis();
-            System.out.print("Pareto Local Search Execution time is " + formatter.format((endPLS - startPLS) / 1000d) + " seconds");
+
+            System.out.println("Pareto Local Search Execution time is " + formatter.format((endPLS - startPLS) / 1000d) + " seconds");
 
         }
         catch (Exception e)
