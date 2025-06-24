@@ -44,13 +44,13 @@ public class OffloadingSimulation {
             // Convert to a Map (or a POJO)
             Log.disable();
             SimulationMapper simulationMapper = mapper.readValue(inputStream, SimulationMapper.class);
-            long startBnB = System.currentTimeMillis();
-            System.out.println("Running Branch and Bound");
-            BranchAndBound algorithm = new BranchAndBound(simulationMapper);
-            algorithm.run();
-            long endBnB = System.currentTimeMillis();
+            //long startBnB = System.currentTimeMillis();
+            //System.out.println("Running Branch and Bound");
+            //BranchAndBound algorithm = new BranchAndBound(simulationMapper);
+            //algorithm.run();
+            //long endBnB = System.currentTimeMillis();
             NumberFormat formatter = new DecimalFormat("#0.00000");
-            System.out.println("Branch and Bound Execution time is " + formatter.format((endBnB - startBnB) / 1000d) + " seconds");
+            //System.out.println("Branch and Bound Execution time is " + formatter.format((endBnB - startBnB) / 1000d) + " seconds");
 
             long startPLS = System.currentTimeMillis();
             System.out.println("Running Pareto Local Search");

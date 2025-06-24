@@ -17,11 +17,10 @@ import java.util.List;
 public class BranchAndBound extends OffloadingAlgorithm {
 
     public BranchAndBound(SimulationMapper simulation){
-        super(simulation);
+        super(simulation,"BNB");
     }
 
-    public void run() {
-
+    public void offload() {
         final var vms = getSimulationMapper().getVms();
 
         final List<CandidateState> candidateStateList = new ArrayList<>();
@@ -41,7 +40,6 @@ public class BranchAndBound extends OffloadingAlgorithm {
                 }
             }
         }
-        printParetoFront(paretoFront);
     }
 
 

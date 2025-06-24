@@ -33,7 +33,8 @@ public class VmAllocationWithSelectionPolicy extends VmAllocationPolicy {
         int tries = 0;
 
         do{
-            HostEntity selectedHost = getSelectionPolicy().select(getHostList(), guest, excludedHostCandidates);
+            final var hostList = getHostList();
+            HostEntity selectedHost = getSelectionPolicy().select(hostList, guest, excludedHostCandidates);
             if(selectedHost == null){
                 return null;
             }

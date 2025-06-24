@@ -12,11 +12,10 @@ public class ParetoLocalSearch extends OffloadingAlgorithm {
 
     Set<String> visitedMap = new HashSet<>();
     public ParetoLocalSearch(SimulationMapper simulation){
-        super(simulation);
+        super(simulation,"PLS");
     }
 
-    public void run() {
-
+    public void offload() {
         final var vms = getSimulationMapper().getVms();
 
         final List<CandidateState> candidateStateList = new ArrayList<>();

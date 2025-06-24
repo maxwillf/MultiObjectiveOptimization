@@ -22,7 +22,7 @@ import java.util.Set;
 public class SelectionPolicyLeastFull<T extends HostEntity> implements SelectionPolicy<T> {
     @Override
     public T select(List<T> candidates, Object obj, Set<T> excludedCandidates) {
-        double maxAvailable = Double.MIN_VALUE;
+        double maxAvailable = 0 - Double.MIN_VALUE;
         T selectedHost = null;
 
         for (T hostCandidate : candidates) {

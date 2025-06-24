@@ -5,7 +5,7 @@
       "vmm" : "Xen",
       "os" : "Linux",
       "arch" : "x86",
-      "cost" :5.0,
+      "cost" :7.0,
       "costPerMem" : "3.0",
       "costPerStorage" : "3.0",
       "costPerBw" : "3.0",
@@ -16,9 +16,10 @@
           "storage" : 100000,
           "peList": [
             {
-            "mips" : 5000
-          }
-          ]
+              "mips": 5000
+            }
+          ],
+          "instances" : 5
         }
       ]
       },
@@ -27,7 +28,7 @@
       "vmm" : "Xen",
       "os" : "Linux",
       "arch" : "x86",
-      "cost" : 1.5,
+      "cost" : 0.5,
       "costPerMem" : 3.0,
       "costPerStorage" : 3.0,
       "costPerBw" : 3.0,
@@ -41,7 +42,7 @@
               "mips" : 1000
             }
           ],
-          "instances" : 3
+          "instances" : 20
         }
       ]
     }
@@ -54,7 +55,7 @@
       "bw" : 1000,
       "pesNumber" : 1,
       "vmm" : "Xen",
-      "instances" : 1
+      "instances" : 3
     },
     {
       "size" : 10000,
@@ -63,7 +64,7 @@
       "bw" : 1000,
       "pesNumber" : 1,
       "vmm" : "Xen",
-      "instances" : 3
+      "instances" : 10
   }
  ],
   "cloudlets" : [
@@ -72,7 +73,7 @@
       "fileSize" : 300,
       "outputSize" : 300,
       "pesNumber" : 1,
-      "instances" : 7
+      "instances" : 50
     }
   ]
 }

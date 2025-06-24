@@ -11,14 +11,15 @@ import simulation.offloading.policy.CandidateState;
 import simulation.offloading.policy.CloudletConfiguration;
 import simulation.offloading.policy.MappedOffloadingPolicy;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.util.*;
 
 @Data
-public class OffloadingAlgorithm {
-    public OffloadingAlgorithm(SimulationMapper mapper){
+public abstract class OffloadingAlgorithm {
+    public OffloadingAlgorithm(SimulationMapper mapper,String algorithmName){
         simulationMapper = mapper;
+        name = algorithmName;
 
         final List<CloudletMapper> cloudletMapperList = getSimulationMapper().getCloudlets();
         int cloudletId = 0;
@@ -29,8 +30,17 @@ public class OffloadingAlgorithm {
         }
     }
     private SimulationMapper simulationMapper;
+    private final String name;
+    private Boolean reachedTimeLimit = false;
     final List<CloudletConfiguration> cloudlets = new ArrayList<>();
     final static List<CandidateState> paretoFront = new ArrayList<>();
+    abstract public void offload();
+
+
+    public void run() {
+        startTimer();
+        offload();
+    }
 
 
     public static boolean isPartialSolution(List<CloudletConfiguration> configurations){
@@ -78,6 +88,36 @@ public class OffloadingAlgorithm {
             final var result = state.getResult();
             System.out.println("Longest Processing Time:" + result.getLongestCloudletProcessingTime());
             System.out.println("Accumulated Cost:" + result.getAccumulatedCost());
+        }
+    }
+
+    public void  startTimer(){
+        Integer scheduledTime = 100; // 1000 miliseconds = 1 second
+        int increment = 10;
+        Date now = new Date(System.currentTimeMillis());
+        Timer timer = new Timer();
+        int maxIncrementTimes = 3;
+        for (int i = 0; i < maxIncrementTimes; i++) { // Schedule 5 tasks
+            scheduledTime *= increment;
+            final Integer taskTime = scheduledTime;
+            final int currentIndex = i;
+            timer.schedule(new TimerTask() {
+                @Override
+                public void run() {
+                    try (FileWriter writer = new FileWriter(name + taskTime.toString() + "txt" )) {
+                        List<CandidateState> copy = new ArrayList<>(paretoFront);
+                        for (CandidateState candidateState : copy) {
+                            SimulationResult result = candidateState.getResult();
+                            writer.write(result.getLongestCloudletProcessingTime() + " " + result.getAccumulatedCost() + "\n");
+                        }
+                        if(currentIndex == maxIncrementTimes -1){
+                            reachedTimeLimit = true;
+                        }
+                    } catch (IOException e) {
+                        e.printStackTrace();
+                    }
+                }
+            }, taskTime);
         }
     }
 
