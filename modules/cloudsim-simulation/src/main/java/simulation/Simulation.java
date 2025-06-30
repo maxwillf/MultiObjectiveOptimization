@@ -19,7 +19,7 @@ import simulation.mappers.CloudletMapper;
 import simulation.mappers.DatacenterMapper;
 import simulation.mappers.SimulationMapper;
 import simulation.mappers.VmMapper;
-import simulation.offloading.PolicyDatacenterBroker;
+import simulation.broker.PolicyDatacenterBroker;
 import simulation.offloading.policy.OffLoadingPolicy;
 
 import java.io.FileNotFoundException;
@@ -139,7 +139,7 @@ public class Simulation {
 			// Use the class loader to load the resource
 			InputStream inputStream = Simulation.class
 					.getClassLoader()
-					.getResourceAsStream("simulation.json");
+					.getResourceAsStream("powerSimulationBackup.json");
 
 			if (inputStream == null) {
 				throw new FileNotFoundException("Resource not found: config.json");

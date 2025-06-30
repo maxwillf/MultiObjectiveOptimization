@@ -1,54 +1,6 @@
 {
   "datacenters": [
     {
-      "name" : "Cloud",
-      "vmm" : "Xen",
-      "os" : "Linux",
-      "arch" : "x86",
-      "cost" :1.0,
-      "costPerMem" : "3.0",
-      "costPerStorage" : "3.0",
-      "costPerBw" : "3.0",
-      "hosts": [
-        {
-          "ram": 2560,
-          "bw": 10000000,
-          "storage" : 100000,
-          "peList": [
-            {
-              "mips": 4000,
-              "instances" : 4
-            }
-          ],
-          "instances" : 1
-        }
-      ]
-      },
-    {
-      "name" : "Fog",
-      "vmm" : "Xen",
-      "os" : "Linux",
-      "arch" : "x86",
-      "cost" :7.0,
-      "costPerMem" : "3.0",
-      "costPerStorage" : "3.0",
-      "costPerBw" : "3.0",
-      "hosts": [
-        {
-          "ram": 2560,
-          "bw": 10000000,
-          "storage" : 100000,
-          "peList": [
-            {
-              "mips": 1200,
-              "instances" : 4
-            }
-          ],
-          "instances" : 1
-        }
-      ]
-    },
-    {
       "name" : "Edge",
       "vmm" : "Xen",
       "os" : "Linux",
@@ -67,7 +19,7 @@
               "mips" : 600
             }
           ],
-          "instances" : 20
+          "instances" : 1
         }
       ]
     }
@@ -75,38 +27,21 @@
   "vms": [
     {
       "size" : 1,
-      "ram" : 512,
-      "mips" : 4000,
-      "bw" : 1000,
-      "pesNumber" : 4,
-      "vmm" : "Xen",
-      "instances" : 1
-    },
-    {
-      "size" : 1,
-      "ram" : 512,
-      "mips" : 1200,
-      "bw" : 1000,
-      "pesNumber" : 4,
-      "vmm" : "Xen"
-    },
-    {
-      "size" : 1,
-      "ram" : 512,
+      "ram" : 511,
       "mips" : 600,
       "bw" : 240000,
       "pesNumber" : 1,
       "vmm" : "Xen",
-      "instances" : 20
+      "instances" : 1
     }
  ],
   "cloudlets" : [
     {
-      "length" : 2000000000000,
-      "fileSize" : 300000,
-      "outputSize" : 30000,
+      "length" : 2,
+      "fileSize" : 30,
+      "outputSize" : 30,
       "pesNumber" : 1,
-      "instances" : 10000
+      "instances" : 10
     }
   ]
 }

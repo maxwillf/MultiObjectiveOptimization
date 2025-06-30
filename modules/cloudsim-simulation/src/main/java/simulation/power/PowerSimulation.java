@@ -12,6 +12,7 @@ package simulation.power;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.cloudbus.cloudsim.*;
+import org.cloudbus.cloudsim.core.CloudActionTags;
 import org.cloudbus.cloudsim.core.CloudSim;
 import org.cloudbus.cloudsim.power.PowerDatacenter;
 import org.cloudbus.cloudsim.power.PowerHost;
@@ -20,6 +21,7 @@ import org.cloudbus.cloudsim.power.models.PowerModelLinear;
 import org.cloudbus.cloudsim.provisioners.BwProvisionerSimple;
 import org.cloudbus.cloudsim.provisioners.PeProvisionerSimple;
 import org.cloudbus.cloudsim.provisioners.RamProvisionerSimple;
+import simulation.broker.QueuingDatacenterBroker;
 import simulation.mappers.CloudletMapper;
 import simulation.mappers.DatacenterMapper;
 import simulation.mappers.SimulationMapper;
@@ -69,6 +71,32 @@ public class PowerSimulation {
 	}
 
 
+	private static void createDelayedCloudlets(int userId, List<CloudletMapper> cloudlets){
+		// Creates a container to store Cloudlets
+		double simulationMaxTime = 3; //  seconds
+		List<Cloudlet> list = new ArrayList<>();
+
+		//cloudlet parameters
+		UtilizationModel utilizationModel = new UtilizationModelFull();
+
+		int nextCloudletId = 0;
+		CloudletMapper cloudlet = cloudlets.getFirst();
+		int totalCloudlets = cloudlet.getInstances();
+		int steps = 10;
+		int currentCloudletInstances = totalCloudlets / steps;
+		double currentCloudletDelay = simulationMaxTime / steps;
+		while(currentCloudletInstances <= totalCloudlets){
+			final Cloudlet newCloudlet = new Cloudlet(nextCloudletId++, cloudlet.getLength(), cloudlet.getPesNumber(),
+					cloudlet.getFileSize(),cloudlet.getOutputSize(),utilizationModel,utilizationModel,utilizationModel);
+			for (int i = 0; i < currentCloudletInstances; i++) {
+				CloudSim.send(broker.getId(),broker.getId(),currentCloudletDelay, CloudActionTags.CLOUDLET_SUBMIT, cloudlet);
+			}
+			currentCloudletInstances += totalCloudlets / steps;
+			currentCloudletDelay += simulationMaxTime / steps;
+
+		}
+	}
+
 	private static List<Cloudlet> createCloudlet(int userId, List<CloudletMapper> cloudlets){
 		// Creates a container to store Cloudlets
 		List<Cloudlet> list = new ArrayList<>();
@@ -107,7 +135,7 @@ public class PowerSimulation {
 			List<PowerDatacenter> datacenters = createDatacenters(simulationMapper.getDatacenters());
 
 			//Third step: Create Broker
-			broker = new DatacenterBroker("Broker");
+			broker = new QueuingDatacenterBroker("Broker");
 			int brokerId = broker.getId();
 
 			//Fourth step: Create VMs and Cloudlets and send them to broker
@@ -115,24 +143,27 @@ public class PowerSimulation {
 			cloudletList = createCloudlet(brokerId,simulationMapper.getCloudlets()); // creating 40 cloudlets
 
 			broker.submitGuestList(vmlist);
-			broker.submitCloudletList(cloudletList);
+			broker.submitCloudletList(List.of(cloudletList.getFirst()));
+			createDelayedCloudlets(brokerId,simulationMapper.getCloudlets());
 
 			CloudSim.startSimulation();
 
 			// Final step: Print results when simulation is over
 			List<Cloudlet> newList = broker.getCloudletReceivedList();
 
-			for(PowerDatacenter powerDatacenter: datacenters){
-				final List<PowerHost> hostList = powerDatacenter.getHostList();
-
-				for (PowerHost host : hostList){
-					final var history = host.getStateHistory();
-					double energy = host.getPower(); // in kWh
-					//System.out.printf("Time: %.1f s | Energy: %.6f kWh%n", currentTime + step, energy);
-				}
-			}
-
 			CloudSim.stopSimulation();
+			cloudletList.forEach(cl -> {
+				System.out.println("Cloudlet " + cl.getCloudletId() + " Status: " + cl.getStatus());
+			});
+//			for(PowerDatacenter powerDatacenter: datacenters){
+//				final List<PowerHost> hostList = powerDatacenter.getHostList();
+//
+//				for (PowerHost host : hostList){
+//					final var history = host.getStateHistory();
+//					double energy = host.getPower(); // in kWh
+//					//System.out.printf("Time: %.1f s | Energy: %.6f kWh%n", currentTime + step, energy);
+//				}
+//			}
 
 			return newList;
 		}
@@ -157,7 +188,7 @@ public class PowerSimulation {
 			// Use the class loader to load the resource
 			InputStream inputStream = PowerSimulation.class
 					.getClassLoader()
-					.getResourceAsStream("powerSimulation.json");
+					.getResourceAsStream("powerSimulationBackup.json");
 
 			if (inputStream == null) {
 				throw new FileNotFoundException("Resource not found: config.json");
@@ -178,27 +209,6 @@ public class PowerSimulation {
 		}
 	}
 
-	public static PowerModel getEspPowerModel() {
-		double maxPowerWatts = 0.53;    // Max power in watts
-		double staticPowerWatts = 0.2;// Idle (baseline) power in watts
-		double staticPowerPercent =  staticPowerWatts / maxPowerWatts;
-        return new PowerModelLinear(maxPowerWatts,staticPowerPercent);
-	}
-	public static PowerModel getRPiPowerModel() {
-		double maxPowerWatts = 5.1;    // Max power in watts
-		double staticPowerWatts = 2.5;// Idle (baseline) power in watts
-		double staticPowerPercent =  staticPowerWatts / maxPowerWatts;
-		PowerModel esp32PowerModel = new PowerModelLinear(maxPowerWatts,staticPowerPercent);
-		return esp32PowerModel;
-	}
-
-	public static PowerModel getVMPowerModel() {
-		double maxPowerWatts = 200;    // Max power in watts
-		double staticPowerWatts = 90;// Idle (baseline) power in watts
-		double staticPowerPercent =  staticPowerWatts / maxPowerWatts;
-		PowerModel esp32PowerModel = new PowerModelLinear(maxPowerWatts,staticPowerPercent);
-		return esp32PowerModel;
-	}
 
 	private static List<PowerDatacenter> createDatacenters(List<DatacenterMapper> datacenterMappers){
 
@@ -206,8 +216,6 @@ public class PowerSimulation {
 		AtomicInteger nextHostId = new AtomicInteger();
 		AtomicInteger nextPeId = new AtomicInteger();
 		List<PowerDatacenter> datacenterList = new ArrayList<>();
-
-
 
 		for(DatacenterMapper datacenter : datacenterMappers){
 			final PowerModel  powerModel;
@@ -249,7 +257,7 @@ public class PowerSimulation {
 			// 6. Finally, we need to create a PowerDatacenter object.
 			try {
 				LinkedList<Storage> storageList = new LinkedList<>();	//we are not adding SAN devices by now
-				double schedulingInterval = 0.2;
+				double schedulingInterval = 1;
 				datacenterList.add(new PowerDatacenter(datacenter.getName(), characteristics, new VmAllocationPolicySimple(hosts), storageList, schedulingInterval));
 			} catch (Exception e) {
 				e.printStackTrace();
@@ -289,4 +297,25 @@ public class PowerSimulation {
 	}
 
 
+	public static PowerModel getEspPowerModel() {
+		double maxPowerWatts = 0.53;    // Max power in watts
+		double staticPowerWatts = 0.2;// Idle (baseline) power in watts
+		double staticPowerPercent =  staticPowerWatts / maxPowerWatts;
+		return new PowerModelLinear(maxPowerWatts,staticPowerPercent);
+	}
+	public static PowerModel getRPiPowerModel() {
+		double maxPowerWatts = 5.1;    // Max power in watts
+		double staticPowerWatts = 2.5;// Idle (baseline) power in watts
+		double staticPowerPercent =  staticPowerWatts / maxPowerWatts;
+		PowerModel esp32PowerModel = new PowerModelLinear(maxPowerWatts,staticPowerPercent);
+		return esp32PowerModel;
+	}
+
+	public static PowerModel getVMPowerModel() {
+		double maxPowerWatts = 200;    // Max power in watts
+		double staticPowerWatts = 90;// Idle (baseline) power in watts
+		double staticPowerPercent =  staticPowerWatts / maxPowerWatts;
+		PowerModel esp32PowerModel = new PowerModelLinear(maxPowerWatts,staticPowerPercent);
+		return esp32PowerModel;
+	}
 }
