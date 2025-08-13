@@ -1,0 +1,112 @@
+{
+  "datacenters": [
+    {
+      "name" : "Cloud",
+      "vmm" : "Xen",
+      "os" : "Linux",
+      "arch" : "x86",
+      "cost" :1.0,
+      "costPerMem" : "3.0",
+      "costPerStorage" : "3.0",
+      "costPerBw" : "3.0",
+      "hosts": [
+        {
+          "ram": 2560,
+          "bw": 10000000,
+          "storage" : 100000,
+          "peList": [
+            {
+              "mips": 15999,
+              "instances" : 1
+            }
+          ],
+          "instances" : 1
+        }
+      ]
+      },
+    {
+      "name" : "Fog",
+      "vmm" : "Xen",
+      "os" : "Linux",
+      "arch" : "x86",
+      "cost" :7.0,
+      "costPerMem" : "3.0",
+      "costPerStorage" : "3.0",
+      "costPerBw" : "3.0",
+      "hosts": [
+        {
+          "ram": 2560,
+          "bw": 10000000,
+          "storage" : 100000,
+          "peList": [
+            {
+              "mips": 4800,
+              "instances" : 1
+            }
+          ],
+          "instances" : 1
+        }
+      ]
+    },
+    {
+      "name" : "Edge",
+      "vmm" : "Xen",
+      "os" : "Linux",
+      "arch" : "x86",
+      "cost" : 0.5,
+      "costPerMem" : 3.0,
+      "costPerStorage" : 3.0,
+      "costPerBw" : 3.0,
+      "hosts": [
+        {
+          "ram": 512,
+          "bw": 10000000,
+          "storage" : 100000,
+          "peList": [
+            {
+              "mips" : 600
+            }
+          ],
+          "instances" : 20
+        }
+      ]
+    }
+  ],
+  "vms": [
+    {
+      "size" : 1,
+      "ram" : 511,
+      "mips" : 15999,
+      "bw" : 1000,
+      "pesNumber" : 1,
+      "vmm" : "Xen",
+      "instances" : 1
+    },
+    {
+      "size" : 1,
+      "ram" : 511,
+      "mips" : 11999,
+      "bw" : 1000,
+      "pesNumber" : 1,
+      "vmm" : "Xen"
+    },
+    {
+      "size" : 1,
+      "ram" : 511,
+      "mips" : 599,
+      "bw" : 240000,
+      "pesNumber" : 1,
+      "vmm" : "Xen",
+      "instances" : 5
+    }
+ ],
+  "cloudlets" : [
+    {
+      "length" : 400,
+      "fileSize" : 300,
+      "outputSize" : 30,
+      "pesNumber" : 1,
+      "instances" : 10
+    }
+  ]
+}

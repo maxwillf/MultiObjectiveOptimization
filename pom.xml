@@ -20,7 +20,6 @@
     </properties>
 
     <modules>
-        <module>modules/cloudsim</module>
         <module>modules/cloudsim-simulation</module>
     </modules>
 

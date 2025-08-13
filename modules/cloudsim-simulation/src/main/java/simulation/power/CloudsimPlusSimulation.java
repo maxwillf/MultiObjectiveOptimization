@@ -24,6 +24,7 @@ package simulation.power;
  *     along with CloudSim Plus. If not, see <http://www.gnu.org/licenses/>.
  */
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.cloudsimplus.brokers.DatacenterBroker;
 import org.cloudsimplus.brokers.DatacenterBrokerSimple;
 import org.cloudsimplus.builders.tables.CloudletsTableBuilder;
@@ -31,6 +32,8 @@ import org.cloudsimplus.cloudlets.Cloudlet;
 import org.cloudsimplus.cloudlets.CloudletSimple;
 import org.cloudsimplus.core.CloudSimPlus;
 import org.cloudsimplus.datacenters.Datacenter;
+import org.cloudsimplus.datacenters.DatacenterCharacteristics;
+import org.cloudsimplus.datacenters.DatacenterCharacteristicsSimple;
 import org.cloudsimplus.datacenters.DatacenterSimple;
 import org.cloudsimplus.hosts.Host;
 import org.cloudsimplus.hosts.HostSimple;
@@ -38,17 +41,26 @@ import org.cloudsimplus.power.models.PowerModel;
 import org.cloudsimplus.power.models.PowerModelHostSimple;
 import org.cloudsimplus.resources.Pe;
 import org.cloudsimplus.resources.PeSimple;
+import org.cloudsimplus.schedulers.cloudlet.CloudletSchedulerTimeShared;
 import org.cloudsimplus.schedulers.vm.VmSchedulerTimeShared;
+import org.cloudsimplus.util.Log;
 import org.cloudsimplus.utilizationmodels.UtilizationModelDynamic;
 import org.cloudsimplus.utilizationmodels.UtilizationModelFull;
 import org.cloudsimplus.vms.HostResourceStats;
 import org.cloudsimplus.vms.Vm;
 import org.cloudsimplus.vms.VmResourceStats;
 import org.cloudsimplus.vms.VmSimple;
+import simulation.mappers.CloudletMapper;
+import simulation.mappers.DatacenterMapper;
+import simulation.mappers.SimulationMapper;
+import simulation.mappers.VmMapper;
 
+import java.io.FileNotFoundException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static java.util.Comparator.comparingLong;
 
@@ -93,7 +105,7 @@ public class CloudsimPlusSimulation {
      * Defines, between other things, the time intervals
      * to keep Hosts CPU utilization history records.
      */
-    private static final int SCHEDULING_INTERVAL = 10;
+    private static final int SCHEDULING_INTERVAL = 1;
     private static final int HOSTS = 2;
     private static final int HOST_PES = 8;
 
@@ -126,12 +138,12 @@ public class CloudsimPlusSimulation {
      */
     private static final int MAX_POWER = 50;
 
-    private final CloudSimPlus simulation;
-    private final DatacenterBroker broker0;
+    private static CloudSimPlus simulation;
+    private  List<Datacenter> datacenterList;
+    private  DatacenterBroker broker0;
     private List<Vm> vmList;
     private List<Cloudlet> cloudletList;
-    private Datacenter datacenter0;
-    private final List<Host> hostList;
+    private  List<Host> hostList;
 
     public static void main(String[] args) {
         new CloudsimPlusSimulation();
@@ -142,15 +154,31 @@ public class CloudsimPlusSimulation {
           Make sure to import org.cloudsimplus.util.Log;*/
         //Log.setLevel(ch.qos.logback.classic.Level.WARN);
 
-        simulation = new CloudSimPlus();
+        try {
+            ObjectMapper mapper = new ObjectMapper();
+
+            // Use the class loader to load the resource
+            InputStream inputStream = PowerSimulation.class
+                    .getClassLoader()
+                    .getResourceAsStream("config.json");
+
+            if (inputStream == null) {
+                throw new FileNotFoundException("Resource not found: config.json");
+            }
+
+            // Convert to a Map (or a POJO)
+            SimulationMapper simulationMapper = mapper.readValue(inputStream, SimulationMapper.class);
+
+
+        simulation = new CloudSimPlus(0.1);
+        simulation.terminateAt(50); // Stops at time 5000 seconds
         hostList = new ArrayList<>(HOSTS);
-        datacenter0 = createDatacenter();
+        datacenterList = createDatacenters(simulationMapper.getDatacenters());
         //Creates a broker that is a software acting on behalf of a cloud customer to manage his/her VMs and Cloudlets
         broker0 = new DatacenterBrokerSimple(simulation);
-        broker0.setShutdownWhenIdle(false);
-//        broker0.setVmDestructionDelay(100000.0);
-        vmList = createVms();
-        cloudletList = createCloudlets();
+        broker0.setVmDestructionDelay(10);
+        vmList = createVms(simulationMapper.getVms());
+        cloudletList = createCloudlets(simulationMapper.getCloudlets());
         broker0.submitVmList(vmList);
         broker0.submitCloudletList(cloudletList);
 
@@ -165,6 +193,13 @@ public class CloudsimPlusSimulation {
         new CloudletsTableBuilder(cloudletFinishedList).build();
         printHostsCpuUtilizationAndPowerConsumption();
         printVmsCpuUtilizationAndPowerConsumption();
+
+        }
+        catch (Exception e)
+        {
+            e.printStackTrace();
+//            Log.println("The simulation has been terminated due to an unexpected error");
+        }
     }
 
     /**
@@ -240,20 +275,74 @@ public class CloudsimPlusSimulation {
                 host.getId(), utilizationPercentMean * 100, watts);
     }
 
-    /**
-     * Creates a {@link Datacenter} and its {@link Host}s.
-     */
-    private Datacenter createDatacenter() {
+    private static List<Datacenter> createDatacenters(List<DatacenterMapper> datacenterMappers){
 
-        for(int i = 0; i < HOSTS; i++) {
-            final var host = createPowerHost(i);
-            hostList.add(host);
+        final double time_zone = 10.0;         // time zone this resource located
+        AtomicInteger nextHostId = new AtomicInteger();
+        AtomicInteger nextPeId = new AtomicInteger();
+        List<Datacenter> datacenterList = new ArrayList<>();
+
+        for(DatacenterMapper datacenter : datacenterMappers){
+            List<Host> hosts = new ArrayList<>();
+            final var hostMappers = datacenter.getHosts();
+            hostMappers.forEach((hostMapper -> {
+                for (int i = 0; i < hostMapper.getInstances(); i++) {
+                    List<Pe> peList = new ArrayList<>();
+
+
+                    hostMapper.getPeList().forEach((Pe -> {
+                        for (int j = 0; j < Pe.getInstances(); j++) {
+                            peList.add(new PeSimple(Pe.getMips()));
+                        }
+                    }));
+
+                    final PowerModelHostSimple  powerModel;
+                    switch (datacenter.getName()) {
+                        case "Edge" -> powerModel = getEspPowerModel();
+                        case "Fog" -> powerModel = getRPiPowerModel();
+                        case "Cloud" -> powerModel = getVMPowerModel();
+                        default -> powerModel = getVMPowerModel();
+                    }
+
+                    final var host = new HostSimple(hostMapper.getRam(), hostMapper.getBw(), hostMapper.getStorage(), peList);
+                    host.setVmScheduler(new VmSchedulerTimeShared());
+                    host.setPowerModel(powerModel);
+                    host.setId(nextHostId.getAndIncrement());
+                    host.enableUtilizationStats();
+//                    host.setStartupDelay(HOST_START_UP_DELAY)
+                           host.setShutDownDelay(HOST_SHUT_DOWN_DELAY);
+                    hosts.add(host);
+                }
+            }));
+
+            DatacenterCharacteristics characteristics = new DatacenterCharacteristicsSimple(
+                    datacenter.getCost(),datacenter.getCostPerMem(),
+                    datacenter.getCostPerStorage(), datacenter.getCostPerBw());
+            // 6. Finally, we need to create a PowerDatacenter object.
+            try {
+                datacenterList.add(new DatacenterSimple(simulation, hosts).setSchedulingInterval(1));
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
         }
 
-        final var dc = new DatacenterSimple(simulation, hostList);
-        dc.setSchedulingInterval(SCHEDULING_INTERVAL);
-        return dc;
+
+        return datacenterList;
     }
+//    /**
+//     * Creates a {@link Datacenter} and its {@link Host}s.
+//     */
+//    private Datacenter createDatacenter() {
+//
+//        for(int i = 0; i < HOSTS; i++) {
+//            final var host = createPowerHost(i);
+//            hostList.add(host);
+//        }
+//
+//        final var dc = new DatacenterSimple(simulation, hostList);
+//        dc.setSchedulingInterval(SCHEDULING_INTERVAL);
+//        return dc;
+//    }
 
     private Host createPowerHost(final int id) {
         final var peList = new ArrayList<Pe>(HOST_PES);
@@ -284,39 +373,108 @@ public class CloudsimPlusSimulation {
         return host;
     }
 
-    /**
-     * Creates a list of VMs.
-     */
-    private List<Vm> createVms() {
-        final var list = new ArrayList<Vm>(VMS);
-        for (int i = 0; i < VMS; i++) {
-            final var vm = new VmSimple(i, 1000, VM_PES);
-            vm.setRam(512).setBw(1000).setSize(10000).enableUtilizationStats();
-            list.add(vm);
+    private  List<Vm> createVms( List<VmMapper> vms) {
+        //Creates a container to store VMs. This list is passed to the broker later
+        List<Vm> list = new ArrayList<>();
+        //create VMs
+        int nextVmId = 0;
+        for (VmMapper vm: vms){
+            for (int i = 0; i < vm.getInstances(); i++) {
+                VmSimple vmSimple = new VmSimple(nextVmId++, vm.getMips(), vm.getPesNumber());
+                vmSimple.setRam(vm.getRam()).setSize(vm.getSize()).enableUtilizationStats();
+                vmSimple.setShutDownDelay(10);
+                list.add(vmSimple);
+//				list.add( vm.getRam(),
+//						vm.getBw(), vm.getSize(),vm.getVmm(), new CloudletSchedulerTimeShared()));
+            }
         }
-
         return list;
     }
+//    /**
+//     * Creates a list of VMs.
+//     */
+//    private List<Vm> createVms() {
+//
+//
+//
+//        final var list = new ArrayList<Vm>(VMS);
+//        for (int i = 0; i < VMS; i++) {
+//            final var vm = new VmSimple(i, 1000, VM_PES);
+//            vm.setRam(512).setBw(1000).setSize(10000).enableUtilizationStats();
+//            vm.setShutDownDelay(10);
+//            list.add(vm);
+//        }
+//
+//        return list;
+//    }
 
-    /**
-     * Creates a list of Cloudlets.
-     */
-    private List<Cloudlet> createCloudlets() {
-        final var cloudletList = new ArrayList<Cloudlet>(CLOUDLETS);
-        final var utilization = new UtilizationModelDynamic(0.2);
-        for (int i = 0; i < CLOUDLETS; i++) {
-            //Sets half of the cloudlets with the defined length and the other half with the double of it
-            final long length = i < CLOUDLETS / 2 ? CLOUDLET_LENGTH : CLOUDLET_LENGTH * 2;
-            final var cloudlet =
-                    new CloudletSimple(i, length, CLOUDLET_PES)
-                            .setFileSize(1024)
-                            .setOutputSize(1024)
-                            .setUtilizationModelCpu(new UtilizationModelFull())
-                            .setUtilizationModelRam(utilization)
-                            .setUtilizationModelBw(utilization);
-            cloudletList.add(cloudlet);
+    private List<Cloudlet> createCloudlets(List<CloudletMapper> cloudlets){
+        // Creates a container to store Cloudlets
+        List<Cloudlet> list = new ArrayList<>();
+
+        int cloudletListSize = 0;
+        for (CloudletMapper cloudlet: cloudlets){
+                cloudletListSize += cloudlet.getInstances();
         }
+        int nextCloudletId = 0;
+        int steps = 10;
+        double delayPerStep = 0.1;
 
-        return cloudletList;
+        for (int i = 0; i < steps; i++) {
+            for (CloudletMapper cloudlet: cloudlets){
+                int cloudletList = cloudlet.getInstances() / steps * i;
+                for (int j = 0; j < cloudlet.getInstances(); j++) {
+                    final var cloudletSimple = new CloudletSimple(nextCloudletId++, cloudlet.getLength(), cloudlet.getPesNumber())
+                            .setFileSize(cloudlet.getFileSize())
+                            .setOutputSize(cloudlet.getOutputSize())
+                            .setUtilizationModelCpu(new UtilizationModelFull())
+                            .setUtilizationModelRam(new UtilizationModelDynamic(0.2))
+                            .setUtilizationModelBw(new UtilizationModelDynamic(0.2));
+                    cloudletSimple.setSubmissionDelay(delayPerStep * i);
+                    list.add(cloudletSimple);
+                }
+            }
+        }
+        return list;
+    }
+//    /**
+//     * Creates a list of Cloudlets.
+//     */
+//    private List<Cloudlet> createCloudlets() {
+//        final var cloudletList = new ArrayList<Cloudlet>(CLOUDLETS);
+//        final var utilization = new UtilizationModelDynamic(0.2);
+//        for (int i = 0; i < CLOUDLETS; i++) {
+//            //Sets half of the cloudlets with the defined length and the other half with the double of it
+//            final long length = i < CLOUDLETS / 2 ? CLOUDLET_LENGTH : CLOUDLET_LENGTH * 2;
+//            final var cloudlet =
+//                    new CloudletSimple(i, length, CLOUDLET_PES)
+//                            .setFileSize(1024)
+//                            .setOutputSize(1024)
+//                            .setUtilizationModelCpu(new UtilizationModelFull())
+//                            .setUtilizationModelRam(utilization)
+//                            .setUtilizationModelBw(utilization);
+//            cloudlet.setSubmissionDelay(i * 5);
+//            cloudletList.add(cloudlet);
+//        }
+//
+//        return cloudletList;
+//    }
+public static PowerModelHostSimple getEspPowerModel() {
+//		double maxPowerWatts = 0.53;    // Max power in watts
+//		double staticPowerWatts = 0.2;// Idle (baseline) power in watts
+    double maxPowerWatts = 1.53;    // Max power in watts
+    double staticPowerWatts = 1.2;// Idle (baseline) power in watts
+    return new PowerModelHostSimple(maxPowerWatts,staticPowerWatts);
+}
+    public static PowerModelHostSimple getRPiPowerModel() {
+        double maxPowerWatts = 5.1;    // Max power in watts
+        double staticPowerWatts = 2.5;// Idle (baseline) power in watts
+        return new PowerModelHostSimple(maxPowerWatts,staticPowerWatts);
+    }
+
+    public static PowerModelHostSimple getVMPowerModel() {
+        double maxPowerWatts = 200;    // Max power in watts
+        double staticPowerWatts = 90;// Idle (baseline) power in watts
+        return new PowerModelHostSimple(maxPowerWatts,staticPowerWatts);
     }
 }
