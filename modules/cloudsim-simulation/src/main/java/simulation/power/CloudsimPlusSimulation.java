@@ -50,6 +50,7 @@ import org.cloudsimplus.vms.HostResourceStats;
 import org.cloudsimplus.vms.Vm;
 import org.cloudsimplus.vms.VmResourceStats;
 import org.cloudsimplus.vms.VmSimple;
+import simulation.QueuingDatacenterBroker;
 import simulation.mappers.CloudletMapper;
 import simulation.mappers.DatacenterMapper;
 import simulation.mappers.SimulationMapper;
@@ -175,8 +176,9 @@ public class CloudsimPlusSimulation {
         hostList = new ArrayList<>(HOSTS);
         datacenterList = createDatacenters(simulationMapper.getDatacenters());
         //Creates a broker that is a software acting on behalf of a cloud customer to manage his/her VMs and Cloudlets
-        broker0 = new DatacenterBrokerSimple(simulation);
-        broker0.setVmDestructionDelay(10);
+//        broker0 = new DatacenterBrokerSimple(simulation);
+        broker0 = new QueuingDatacenterBroker(simulation);
+        broker0.setVmDestructionDelay(50);
         vmList = createVms(simulationMapper.getVms());
         cloudletList = createCloudlets(simulationMapper.getCloudlets());
         broker0.submitVmList(vmList);
@@ -418,7 +420,7 @@ public class CloudsimPlusSimulation {
         }
         int nextCloudletId = 0;
         int steps = 10;
-        double delayPerStep = 0.1;
+//        double delayPerStep = 0.1;
 
         for (int i = 0; i < steps; i++) {
             for (CloudletMapper cloudlet: cloudlets){
@@ -430,7 +432,7 @@ public class CloudsimPlusSimulation {
                             .setUtilizationModelCpu(new UtilizationModelFull())
                             .setUtilizationModelRam(new UtilizationModelDynamic(0.2))
                             .setUtilizationModelBw(new UtilizationModelDynamic(0.2));
-                    cloudletSimple.setSubmissionDelay(delayPerStep * i);
+//                    cloudletSimple.setSubmissionDelay(delayPerStep * i);
                     list.add(cloudletSimple);
                 }
             }

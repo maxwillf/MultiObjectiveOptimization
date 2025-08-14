@@ -85,7 +85,7 @@
     {
       "size" : 1,
       "ram" : 511,
-      "mips" : 11999,
+      "mips" : 4799,
       "bw" : 1000,
       "pesNumber" : 1,
       "vmm" : "Xen"
