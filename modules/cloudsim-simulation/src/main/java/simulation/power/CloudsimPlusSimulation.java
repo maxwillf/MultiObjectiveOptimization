@@ -37,6 +37,7 @@ import org.cloudsimplus.datacenters.DatacenterCharacteristicsSimple;
 import org.cloudsimplus.datacenters.DatacenterSimple;
 import org.cloudsimplus.hosts.Host;
 import org.cloudsimplus.hosts.HostSimple;
+import org.cloudsimplus.listeners.EventInfo;
 import org.cloudsimplus.power.models.PowerModel;
 import org.cloudsimplus.power.models.PowerModelHostSimple;
 import org.cloudsimplus.resources.Pe;
@@ -57,10 +58,10 @@ import simulation.mappers.SimulationMapper;
 import simulation.mappers.VmMapper;
 
 import java.io.FileNotFoundException;
+import java.io.FileWriter;
+import java.io.IOException;
 import java.io.InputStream;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static java.util.Comparator.comparingLong;
@@ -129,6 +130,10 @@ public class CloudsimPlusSimulation {
     private static final int CLOUDLET_PES = 2;
     private static final int CLOUDLET_LENGTH = 5000;
 
+
+    // Cloudsim needs this because it gives an error if the energy is below 1
+    private static final int ESP_ENERGY_FAKE_DIFF = 1;
+
     /**
      * Defines the power a Host uses, even if it's idle (in Watts).
      */
@@ -171,36 +176,120 @@ public class CloudsimPlusSimulation {
             SimulationMapper simulationMapper = mapper.readValue(inputStream, SimulationMapper.class);
 
 
-        simulation = new CloudSimPlus(0.1);
-        simulation.terminateAt(50); // Stops at time 5000 seconds
-        hostList = new ArrayList<>(HOSTS);
-        datacenterList = createDatacenters(simulationMapper.getDatacenters());
-        //Creates a broker that is a software acting on behalf of a cloud customer to manage his/her VMs and Cloudlets
-//        broker0 = new DatacenterBrokerSimple(simulation);
-        broker0 = new QueuingDatacenterBroker(simulation);
-        broker0.setVmDestructionDelay(50);
-        vmList = createVms(simulationMapper.getVms());
-        cloudletList = createCloudlets(simulationMapper.getCloudlets());
-        broker0.submitVmList(vmList);
-        broker0.submitCloudletList(cloudletList);
+            simulation = new CloudSimPlus(0.1);
+            simulation.terminateAt(50); // Stops at time 5000 seconds
+            hostList = new ArrayList<>(HOSTS);
+            datacenterList = createDatacenters(simulationMapper.getDatacenters());
+            //Creates a broker that is a software acting on behalf of a cloud customer to manage his/her VMs and Cloudlets
+            broker0 = new QueuingDatacenterBroker(simulation);
+            broker0.setVmDestructionDelay(50);
+            vmList = createVms(simulationMapper.getVms());
+            cloudletList = createCloudlets(simulationMapper.getCloudlets());
+            broker0.submitVmList(vmList);
+            broker0.submitCloudletList(cloudletList);
 
+            String outputFile = "total_power_log.csv";
+            double[] cumulativeEnergy = {0.0}; // Joules, store in array to mutate inside lambda
 
-        simulation.start();
+            try (FileWriter writer = new FileWriter(outputFile)) {
+                writer.write("time,totalPowerW\n");
+                Set<String> timeSet = new HashSet<>();
+                // Run every simulation second
+                simulation.addOnClockTickListener(evt -> {
+                    Double time = simulation.clock();
+                    String truncatedTime =String.format("%.1f",time);
+                    double totalPowerW = 0.0;
 
-        System.out.println("------------------------------- SIMULATION FOR SCHEDULING INTERVAL = " + SCHEDULING_INTERVAL+" -------------------------------");
-        final var cloudletFinishedList = broker0.getCloudletFinishedList();
-        final Comparator<Cloudlet> hostComparator = comparingLong(cl -> cl.getVm().getHost().getId());
-        cloudletFinishedList.sort(hostComparator.thenComparing(cl -> cl.getVm().getId()));
+                    // Sum power over all datacenters and hosts
+                    for (Datacenter dc : datacenterList) {
+                        for (var host : dc.getHostList()) {
+                            if(dc.getName().equalsIgnoreCase("EDGE")){
+                                totalPowerW += host.getPowerModel().getPower() - ESP_ENERGY_FAKE_DIFF;
+                            }
+                            else {
+                                totalPowerW += host.getPowerModel().getPower();
+                            }
+                        }
+                    }
 
-        new CloudletsTableBuilder(cloudletFinishedList).build();
-        printHostsCpuUtilizationAndPowerConsumption();
-        printVmsCpuUtilizationAndPowerConsumption();
+                    // Energy for this tick (in Joules)
+                    double stepEnergyJ = totalPowerW ; // 1s step
+                    if(!timeSet.contains(truncatedTime)){
+                        cumulativeEnergy[0] += stepEnergyJ;
+                        timeSet.add(truncatedTime);
+                        try {
+                            writer.write(String.format("%.1f,%.4f\n",
+                                    time, totalPowerW));
+                        } catch (IOException e) {
+                            throw new RuntimeException("Error writing to CSV", e);
+                        }
+                    }
+
+                });
+
+                logPowerPerDatacenter();
+                simulation.start();
+
+                System.out.println("------------------------------- SIMULATION FOR SCHEDULING INTERVAL = " + SCHEDULING_INTERVAL + " -------------------------------");
+                final var cloudletFinishedList = broker0.getCloudletFinishedList();
+                final Comparator<Cloudlet> hostComparator = comparingLong(cl -> cl.getVm().getHost().getId());
+                cloudletFinishedList.sort(hostComparator.thenComparing(cl -> cl.getVm().getId()));
+
+                new CloudletsTableBuilder(cloudletFinishedList).build();
+                printHostsCpuUtilizationAndPowerConsumption();
+                printVmsCpuUtilizationAndPowerConsumption();
+
+            }
+            catch (Exception e) {
+                System.err.println("Error creating CSV file: " + e.getMessage());
+            }
 
         }
-        catch (Exception e)
-        {
+        catch (Exception e) {
             e.printStackTrace();
 //            Log.println("The simulation has been terminated due to an unexpected error");
+        }
+    }
+
+    private void logPowerPerDatacenter() {
+        String outputFile = "total_power_per_datacenter_log.csv";
+
+        try  {
+            FileWriter writer = new FileWriter(outputFile);
+            writer.write("time,datacenter,totalPowerW\n");
+            writer.flush();
+            Set<String> timeSet = new HashSet<>();
+            simulation.addOnClockTickListener(evt -> {
+                Double time = evt.getTime();
+                String truncatedTime = String.format("%.1f", time);
+
+                for (Datacenter dc : datacenterList) {
+                    double totalPowerW = 0.0;
+                    for (Host host : dc.getHostList()) {
+                        if (dc.getName().equalsIgnoreCase("EDGE")) {
+                            totalPowerW += host.getPowerModel().getPower() - ESP_ENERGY_FAKE_DIFF;
+                        } else {
+                            totalPowerW += host.getPowerModel().getPower();
+                        }
+                    }
+                    String timestamp = truncatedTime + dc.getName();
+                    if (!timeSet.contains(timestamp)) {
+                        timeSet.add(timestamp);
+                        try {
+                            writer.write(String.format("%.1f,%s,%.4f\n",
+                                    time,
+                                    dc.getName(),
+                                    totalPowerW
+                            ));
+                        } catch (IOException e) {
+                            throw new RuntimeException("Error writing to CSV", e);
+                        }
+                    }
+                }
+
+            });
+        } catch (IOException e) {
+            throw new RuntimeException(e);
         }
     }
 
@@ -322,7 +411,9 @@ public class CloudsimPlusSimulation {
                     datacenter.getCostPerStorage(), datacenter.getCostPerBw());
             // 6. Finally, we need to create a PowerDatacenter object.
             try {
-                datacenterList.add(new DatacenterSimple(simulation, hosts).setSchedulingInterval(1));
+                final var dc = new DatacenterSimple(simulation, hosts).setSchedulingInterval(1);
+                dc.setName(datacenter.getName());
+                datacenterList.add(dc);
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -331,20 +422,6 @@ public class CloudsimPlusSimulation {
 
         return datacenterList;
     }
-//    /**
-//     * Creates a {@link Datacenter} and its {@link Host}s.
-//     */
-//    private Datacenter createDatacenter() {
-//
-//        for(int i = 0; i < HOSTS; i++) {
-//            final var host = createPowerHost(i);
-//            hostList.add(host);
-//        }
-//
-//        final var dc = new DatacenterSimple(simulation, hostList);
-//        dc.setSchedulingInterval(SCHEDULING_INTERVAL);
-//        return dc;
-//    }
 
     private Host createPowerHost(final int id) {
         final var peList = new ArrayList<Pe>(HOST_PES);
@@ -386,29 +463,10 @@ public class CloudsimPlusSimulation {
                 vmSimple.setRam(vm.getRam()).setSize(vm.getSize()).enableUtilizationStats();
                 vmSimple.setShutDownDelay(10);
                 list.add(vmSimple);
-//				list.add( vm.getRam(),
-//						vm.getBw(), vm.getSize(),vm.getVmm(), new CloudletSchedulerTimeShared()));
             }
         }
         return list;
     }
-//    /**
-//     * Creates a list of VMs.
-//     */
-//    private List<Vm> createVms() {
-//
-//
-//
-//        final var list = new ArrayList<Vm>(VMS);
-//        for (int i = 0; i < VMS; i++) {
-//            final var vm = new VmSimple(i, 1000, VM_PES);
-//            vm.setRam(512).setBw(1000).setSize(10000).enableUtilizationStats();
-//            vm.setShutDownDelay(10);
-//            list.add(vm);
-//        }
-//
-//        return list;
-//    }
 
     private List<Cloudlet> createCloudlets(List<CloudletMapper> cloudlets){
         // Creates a container to store Cloudlets
@@ -419,20 +477,21 @@ public class CloudsimPlusSimulation {
                 cloudletListSize += cloudlet.getInstances();
         }
         int nextCloudletId = 0;
-        int steps = 10;
-//        double delayPerStep = 0.1;
+        int steps = 20;
+        double delayPerStep = 1;
 
         for (int i = 0; i < steps; i++) {
             for (CloudletMapper cloudlet: cloudlets){
-                int cloudletList = cloudlet.getInstances() / steps * i;
-                for (int j = 0; j < cloudlet.getInstances(); j++) {
+                int stepCloudletListSize =  cloudlet.getInstances() / steps * i;
+                for (int j = 0; j < stepCloudletListSize; j++) {
                     final var cloudletSimple = new CloudletSimple(nextCloudletId++, cloudlet.getLength(), cloudlet.getPesNumber())
                             .setFileSize(cloudlet.getFileSize())
                             .setOutputSize(cloudlet.getOutputSize())
-                            .setUtilizationModelCpu(new UtilizationModelFull())
+//                            .setUtilizationModelCpu(new UtilizationModelFull())
+                            .setUtilizationModelCpu(new UtilizationModelDynamic(0.1))
                             .setUtilizationModelRam(new UtilizationModelDynamic(0.2))
                             .setUtilizationModelBw(new UtilizationModelDynamic(0.2));
-//                    cloudletSimple.setSubmissionDelay(delayPerStep * i);
+                    cloudletSimple.setSubmissionDelay(delayPerStep * i);
                     list.add(cloudletSimple);
                 }
             }
@@ -464,8 +523,8 @@ public class CloudsimPlusSimulation {
 public static PowerModelHostSimple getEspPowerModel() {
 //		double maxPowerWatts = 0.53;    // Max power in watts
 //		double staticPowerWatts = 0.2;// Idle (baseline) power in watts
-    double maxPowerWatts = 1.53;    // Max power in watts
-    double staticPowerWatts = 1.2;// Idle (baseline) power in watts
+    double maxPowerWatts = 0.53 + ESP_ENERGY_FAKE_DIFF;    // Max power in watts
+    double staticPowerWatts = 0.2 + ESP_ENERGY_FAKE_DIFF;// Idle (baseline) power in watts
     return new PowerModelHostSimple(maxPowerWatts,staticPowerWatts);
 }
     public static PowerModelHostSimple getRPiPowerModel() {

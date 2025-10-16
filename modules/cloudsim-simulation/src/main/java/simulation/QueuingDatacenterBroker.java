@@ -116,4 +116,16 @@ public class QueuingDatacenterBroker extends DatacenterBrokerSimple {
 //        }
 //        waitingCloudlets.removeAll(toRemove);
 //    }
+
+    // TODO: override this to select first from smaller datacenter
+//    protected Vm defaultVmMapper(Cloudlet cloudlet) {
+//        if (cloudlet.isBoundToVm()) {
+//            return cloudlet.getVm();
+//        } else if (this.getVmExecList().isEmpty()) {
+//            return Vm.NULL;
+//        } else {
+//            this.lastSelectedVmIndex = ++this.lastSelectedVmIndex % this.getVmExecList().size();
+//            return this.getVmFromCreatedList(this.lastSelectedVmIndex);
+//        }
+//    }
 }
